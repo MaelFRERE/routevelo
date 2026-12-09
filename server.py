@@ -1591,15 +1591,20 @@ class Handler(BaseHTTPRequestHandler):
         message = f'<div class="error">{html.escape(error)}</div>' if error else ''
         page = f'''<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Connexion - RouteVelo</title><style>
-:root{{--bg:#faf7ff;--text:#261d31;--muted:#746a80;--line:#ebe4f2;--accent:#7c3aed;--soft:#f4efff}}
-*{{box-sizing:border-box}}body{{margin:0;min-height:100dvh;display:grid;place-items:center;padding:20px;background:var(--bg);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text)}}
-.card{{width:min(100%,390px);background:#fff;border:1px solid var(--line);border-radius:22px;padding:26px;box-shadow:0 16px 44px rgba(76,29,149,.12)}}
-.brand{{display:flex;align-items:center;gap:12px;margin-bottom:24px}}.icon{{width:48px;height:48px;display:grid;place-items:center;background:var(--soft);border-radius:15px;font-size:26px}}
-h1{{font-size:22px;margin:0}}p{{margin:5px 0 0;color:var(--muted);font-size:13px}}label{{display:block;font-size:13px;font-weight:700;margin-bottom:7px}}
-input{{width:100%;min-height:50px;border:1px solid var(--line);border-radius:13px;padding:11px 13px;font:inherit;font-size:16px;outline:none}}input:focus{{border-color:#a78bfa;box-shadow:0 0 0 3px rgba(124,58,237,.12)}}
-button{{width:100%;min-height:50px;margin-top:12px;border:0;border-radius:13px;background:var(--accent);color:#fff;font:inherit;font-weight:800;cursor:pointer}}
-.error{{margin:0 0 14px;padding:10px 12px;border-radius:11px;background:#fff0f0;color:#9e2e2e;font-size:13px}}
+<title>Connexion - RouteVelo</title><meta name="color-scheme" content="dark"><meta name="theme-color" content="#0b0b0c"><style>
+:root{{color-scheme:dark;--bg:#0b0b0c;--panel:#141415;--tile:#1b1b1d;--field:#0f0f10;--text:#ededef;--muted:#96969d;--line:rgba(255,255,255,.08);--line-strong:rgba(255,255,255,.16)}}
+*{{box-sizing:border-box}}html{{background:var(--bg)}}
+body{{margin:0;min-height:100dvh;display:grid;place-items:center;padding:20px;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased;
+font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Segoe UI",Inter,Roboto,sans-serif}}
+.card{{width:min(100%,390px);padding:26px;border-radius:18px;background:var(--panel);border:1px solid var(--line)}}
+.brand{{display:flex;align-items:center;gap:12px;margin-bottom:24px}}
+.icon{{width:46px;height:46px;display:grid;place-items:center;border-radius:11px;font-size:24px;background:var(--tile);border:1px solid var(--line)}}
+h1{{font-size:21px;margin:0;font-weight:800;letter-spacing:-.03em}}p{{margin:4px 0 0;color:var(--muted);font-size:13px}}label{{display:block;font-size:13px;font-weight:650;margin-bottom:7px;color:var(--muted)}}
+input{{width:100%;min-height:48px;border:1px solid var(--line-strong);border-radius:10px;padding:11px 13px;font:inherit;font-size:16px;color:var(--text);background:var(--field);outline:none}}
+input:focus{{border-color:rgba(255,255,255,.55);box-shadow:0 0 0 3px rgba(255,255,255,.10)}}
+button{{width:100%;min-height:48px;margin-top:12px;border:0;border-radius:10px;background:var(--text);color:var(--bg);font:inherit;font-weight:750;cursor:pointer}}
+button:hover{{background:#fff}}button:focus-visible{{outline:2px solid rgba(255,255,255,.8);outline-offset:2px}}
+.error{{margin:0 0 14px;padding:10px 12px;border-radius:10px;background:rgba(226,84,84,.10);border:1px solid rgba(226,84,84,.30);color:#f0a0a0;font-size:13px}}
 </style></head><body><main class="card"><div class="brand"><div class="icon">🚴</div><div><h1>RouteVelo</h1><p>Accès privé</p></div></div>{message}
 <form method="post" action="/login"><label for="password">Mot de passe</label><input id="password" name="password" type="password" autocomplete="current-password" autofocus required><button type="submit">Ouvrir RouteVelo</button></form></main></body></html>'''
         raw = page.encode("utf-8")
@@ -1665,7 +1670,7 @@ button{{width:100%;min-height:50px;margin-top:12px;border:0;border-radius:13px;b
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
         if parsed.path == "/health":
-            return self.send_json({"status": "ok", "version": "46", "poi_cache": local_poi_store.stats()})
+            return self.send_json({"status": "ok", "version": "48", "poi_cache": local_poi_store.stats()})
         if parsed.path == "/login":
             if self._is_authenticated():
                 return self._redirect("/")

@@ -1,6 +1,32 @@
-# RouteVelo V46
+# RouteVelo V48
 
 Planificateur d’itinéraires **Vélo de route** et **Course à pied** : choix de l’activité sur l’écran d’accueil, boucles, itinéraires A→B / aller-retour, points manuels et export GPX.
+
+## V48 — Interface sombre sobre et fond de carte fiabilisé
+
+### Fond de carte
+
+- Les tuiles sont demandées à l’adresse officielle `https://tile.openstreetmap.org/{z}/{x}/{y}.png`, sans les sous-domaines `a`/`b`/`c` que les versions précédentes utilisaient et qu’OpenStreetMap demande de ne plus employer.
+- L’en-tête `Referer` est envoyé explicitement avec chaque tuile (balise `<meta name="referrer">` et option `referrerPolicy` de Leaflet). OpenStreetMap refuse les demandes sans `Referer` : la carte reste alors vide ou affiche « Access blocked ».
+- **Secours automatique** : si OpenStreetMap répond par un refus (403, 418, 429) ou reste injoignable, la carte principale et la mini-carte basculent sur le Plan IGN de la Géoplateforme (sans clé, détaillé surtout en France). La bascule est signalée dans la console du navigateur et l’attribution affichée change.
+- Ouvrir `index.html` par double-clic (`file://`) n’envoie aucun `Referer` et ne permet pas d’appeler les API : toujours passer par `start.bat` / `start.sh` ou l’adresse Render.
+
+### Interface
+
+Couche visuelle uniquement, à la fin de la feuille de style d’`index.html` (bloc `V48`). Le calcul des itinéraires et la structure HTML ne changent pas.
+
+- Thème unique **noir et gris**, quel que soit le réglage clair/sombre du système : fond noir, panneaux gris anthracite, filets fins, boutons principaux gris clair.
+- Plus de dégradés, de halos ni de couleur d’accent. Seuls restent en couleur les éléments qui portent une information : tracé et types de voie, pentes fortes, états (ok, avertissement, erreur), points d’eau.
+- Menu, carte et résumé sont des panneaux détachés à coins arrondis. Les commandes posées sur la carte ont un léger voile sombre.
+- La couleur de la barre du navigateur (`theme-color`) est neutre pour les deux activités.
+- Page de connexion assortie.
+- Correctif mobile : le bouton « Annuler le point » ne recouvre plus le panneau « Filtres » à l’ouverture.
+
+La palette se règle par les variables du bloc `V48` (`--bg`, `--panel`, `--tile`, `--text`, `--muted`, `--accent`, rayons `--r-*`).
+
+### Vérifications V48
+
+Dans Chrome, avec des réponses cartographiques simulées : accueil, vélo, course à pied, plan nutritionnel et connexion, sur écran large et sur téléphone, sans erreur dans la console. Trois cas testés pour le fond de carte : OpenStreetMap disponible (toutes les tuiles partent vers `tile.openstreetmap.org` avec un `Referer`), OpenStreetMap qui refuse (403) et OpenStreetMap injoignable (bascule sur le Plan IGN dans les deux cas). Les vrais serveurs de tuiles, Safari et Firefox n’ont pas pu être testés depuis l’environnement de développement, et la suite `tests/` n’a pas été relancée.
 
 ## V46 — Course à pied et numérotation
 

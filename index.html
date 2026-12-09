@@ -1,15 +1,18 @@
 <!doctype html>
-<!-- RouteVelo V46 -->
+<!-- RouteVelo V48 -->
 <html lang="fr">
 <head>
-  <!-- RouteVelo V46 -->
+  <!-- RouteVelo V48 -->
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>RouteVelo - Choisir une activité</title>
-  <meta name="theme-color" content="#7c3aed" />
-  <meta name="routevelo-version" content="46" />
+  <meta name="theme-color" content="#0b0b0c" />
+  <meta name="routevelo-version" content="48" />
+  <meta name="color-scheme" content="dark" />
+  <!-- OpenStreetMap refuse les tuiles demandées sans en-tête Referer : on garantit son envoi. -->
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
   <link rel="preconnect" href="https://unpkg.com" crossorigin />
-  <link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin />
+  <link rel="preconnect" href="https://tile.openstreetmap.org" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <style>
     :root {
@@ -1384,6 +1387,463 @@
     body[data-sport="run"] .roadtype-row { grid-template-columns:minmax(95px,1.3fr) 1fr 38px; }
     body[data-sport="run"] .elevation-grid { stroke:#d9efe8; }
     body[data-sport="run"] .elevation-chart-shell { background:#f6fdfa; border-color:#d9efe8; }
+
+
+    /* ==========================================================================
+       V48 — Interface sombre et sobre : noir et gris
+       Couche visuelle uniquement. Toute la palette tient dans les variables
+       ci-dessous : aucune couleur d'accent, pas de dégradé, pas de halo.
+       Seuls gardent une couleur les éléments qui portent une information :
+       tracé sur la carte, types de voie, pentes fortes, états (ok / erreur).
+       ========================================================================== */
+    :root { color-scheme: dark; }
+    html { background: #0b0b0c; }
+
+    body[data-sport] {
+      /* Surfaces, du plus sombre au plus clair */
+      --bg: #0b0b0c;
+      --panel: #141415;
+      --tile: #1b1b1d;
+      --tile-hover: #232326;
+      --raised: #2b2b2e;
+      --field: #0f0f10;
+      --well: #0f0f10;
+      --track: #343437;
+      --map-bg: #1a1a1c;
+
+      /* Texte et filets */
+      --text: #ededef;
+      --muted: #96969d;
+      --line: rgba(255,255,255,.08);
+      --line-strong: rgba(255,255,255,.16);
+
+      /* « Accent » neutre : gris très clair, texte noir par-dessus */
+      --accent: #ededef;
+      --accent-2: #d6d6db;
+      --on-accent: #0b0b0c;
+      --pink: #b6b6bd;
+      --soft: rgba(255,255,255,.08);
+
+      /* Commandes posées sur la carte : léger voile, flou discret */
+      --overlay: rgba(18,18,19,.86);
+      --overlay-fx: blur(12px) saturate(120%);
+      --scrim: rgba(0,0,0,.62);
+      --shadow: 0 10px 30px rgba(0,0,0,.45);
+
+      /* États, volontairement peu saturés */
+      --ok-rgb: 74,190,120;     --ok-fg: #8fd3aa;
+      --warn-rgb: 214,158,46;   --warn-fg: #e2bd6e;
+      --danger-rgb: 226,84,84;  --danger-fg: #f0a0a0;
+      --water-fg: #8bbbe6;
+      --warn: var(--warn-fg);
+      --danger: var(--danger-fg);
+      --warn-bg: rgba(var(--warn-rgb),.12);
+      --danger-bg: rgba(var(--danger-rgb),.12);
+
+      /* Rayons */
+      --r-panel: 18px;
+      --r-card: 14px;
+      --r-tile: 10px;
+      --r-field: 10px;
+
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, "Segoe UI Variable Text", "Segoe UI", Inter, Roboto, "Helvetica Neue", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    body, body.sport-home-active, body[data-sport="run"] { background: var(--bg); }
+
+    @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+      body[data-sport] { --overlay: #161617; }
+    }
+    @media (prefers-reduced-transparency: reduce) {
+      body[data-sport] { --overlay: #161617; --overlay-fx: none; }
+    }
+
+    button:focus-visible, a:focus-visible, .switch input:focus-visible + .slider {
+      outline: 2px solid rgba(255,255,255,.80);
+      outline-offset: 2px;
+    }
+
+    /* ---------- Accueil ---------- */
+    .sport-home, body.sport-home-active .sport-home { background: var(--bg); }
+    .home-glow { display: none; }
+    .home-brand { color: var(--text); }
+    .home-brand-mark { border-radius: 10px; background: var(--accent); color: var(--on-accent); }
+    .home-eyebrow, .home-description, .home-footer { color: var(--muted); }
+    .home-title { color: #8e8e95; }
+    .home-title em { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--text); }
+
+    .sport-choice, .sport-choice-bike, .sport-choice-run {
+      border-radius: var(--r-panel);
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--text);
+      box-shadow: none;
+    }
+    .sport-choice:hover, .sport-choice:focus-visible {
+      transform: translateY(-2px);
+      border-color: var(--line-strong);
+      background: var(--tile);
+      box-shadow: var(--shadow);
+    }
+    .sport-choice:focus-visible { outline: 2px solid rgba(255,255,255,.80); outline-offset: 3px; }
+    .sport-choice-tag { color: var(--muted); opacity: 1; }
+    .sport-choice-art { border-radius: var(--r-card); background: var(--tile); border: 1px solid var(--line); }
+    .sport-choice:hover .sport-choice-art, .sport-choice:focus-visible .sport-choice-art { background: var(--tile-hover); }
+    .sport-choice-description { color: var(--muted); }
+    .sport-choice-link { color: var(--text); }
+
+    /* ---------- Structure : panneaux détachés, bords fins ---------- */
+    .sidebar,
+    body[data-sport] .sidebar {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      box-shadow: none;
+      scrollbar-color: #3a3a3d transparent;
+    }
+    .map-wrap {
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: var(--r-panel);
+      background: var(--map-bg);
+    }
+    #map { background: var(--map-bg); }
+    .route-summary-wrap,
+    body[data-sport] .route-summary-wrap {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--r-panel);
+    }
+    .below-map { background: none; border-top: 0; }
+
+    @media (min-width: 851px) {
+      .app { padding: 10px; gap: 10px; }
+      .app.sidebar-collapsed { column-gap: 0; }
+      .sidebar { top: 10px; height: calc(100vh - 20px); border-radius: var(--r-panel); }
+      .app.sidebar-collapsed .sidebar { transform: translateX(calc(-100% - 30px)); }
+      /* 27 px = marges entre panneaux (10 + 10 + 10) moins les 3 px déjà retirés par le script. */
+      .map-wrap { height: calc(var(--routevelo-home-map-h, calc(100vh - 150px)) - 27px); min-height: 440px; }
+      .route-summary-wrap, body[data-sport] .route-summary-wrap { padding: 12px 14px; }
+      .below-map { padding: 22px clamp(4px, 2vw, 28px) 48px; }
+      .desktop-sidebar-toggle { top: 12px; left: 58px; }
+      .filter-panel { right: 14px; bottom: 80px; }
+      .undo-point-btn { right: 14px; bottom: 36px !important; }
+    }
+
+    /* ---------- Panneau latéral ---------- */
+    .brand-mark,
+    body[data-sport] .brand-mark {
+      border-radius: 11px;
+      background: var(--tile);
+      border: 1px solid var(--line);
+      box-shadow: none;
+      transform: none;
+    }
+    .brand:hover .brand-mark { transform: none; box-shadow: none; background: var(--tile-hover); }
+    .section { border-top-color: var(--line); }
+
+    input[type="text"], input[type="password"], input[type="number"], select {
+      background: var(--field);
+      border: 1px solid var(--line-strong);
+      border-radius: var(--r-field);
+      color: var(--text);
+      box-shadow: none;
+    }
+    input::placeholder { color: var(--muted); opacity: .8; }
+    select option { background-color: #1b1b1d; color: var(--text); }
+    input[type="text"]:focus, input[type="password"]:focus, input[type="number"]:focus, select:focus {
+      border-color: rgba(255,255,255,.55);
+      box-shadow: 0 0 0 3px rgba(255,255,255,.10);
+      outline: none;
+    }
+    input[type="checkbox"] { accent-color: var(--accent); }
+
+    .btn {
+      border-radius: var(--r-field);
+      background: var(--tile);
+      border: 1px solid var(--line-strong);
+      color: var(--text);
+      box-shadow: none;
+    }
+    .btn:hover:not(:disabled) { background: var(--tile-hover); transform: none; }
+    .btn-primary,
+    body[data-sport] .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--on-accent);
+      box-shadow: none;
+    }
+    body[data-sport] .btn-primary:hover:not(:disabled) { background: #ffffff; border-color: #ffffff; box-shadow: none; }
+    .btn-soft,
+    body[data-sport] .btn-soft {
+      background: var(--tile);
+      border-color: var(--line-strong);
+      color: var(--text);
+    }
+    body[data-sport] .btn-soft:hover:not(:disabled) { background: var(--tile-hover); }
+    .btn-danger { color: var(--danger-fg); }
+    .btn-primary .spinner { border-color: rgba(0,0,0,.25); border-top-color: var(--on-accent); }
+
+    .segmented,
+    body[data-sport] .segmented {
+      padding: 3px;
+      border-radius: var(--r-field);
+      border: 1px solid var(--line);
+      background: var(--well);
+      box-shadow: none;
+    }
+    .segmented button { border-radius: 7px; color: var(--muted); }
+    .segmented button:hover { transform: none; color: var(--text); }
+    .segmented button.active,
+    body[data-sport] .segmented button.active {
+      background: var(--raised);
+      color: var(--text);
+      box-shadow: none;
+    }
+
+    .slider { background: var(--track); }
+    .slider:before { background: #c9c9ce; box-shadow: none; }
+    .switch input:checked + .slider { background: var(--accent); }
+    .switch input:checked + .slider:before { background: var(--on-accent); }
+
+    .checkbox-option, .stat, .pill {
+      background: var(--tile);
+      border: 1px solid var(--line);
+    }
+    .checkbox-option { border-radius: var(--r-tile); }
+    .waypoint-index { background: var(--raised); color: var(--text); }
+    .manual-point-help {
+      background: transparent;
+      border: 1px dashed var(--line-strong);
+      border-radius: var(--r-field);
+      color: var(--muted);
+    }
+    .terrain-button {
+      border-radius: var(--r-field);
+      background: var(--tile);
+      border: 1px solid var(--line-strong);
+      color: var(--text);
+    }
+    .terrain-button:focus-visible { outline: 2px solid rgba(255,255,255,.80); }
+    .terrain-button[aria-pressed="true"] {
+      background: rgba(var(--danger-rgb),.12);
+      border-color: rgba(var(--danger-rgb),.42);
+      color: var(--danger-fg);
+    }
+    .back-home-button, .logout-link:hover { color: var(--text); }
+
+    .status,
+    body[data-sport] .status {
+      background: var(--tile);
+      border: 1px solid var(--line);
+      border-radius: var(--r-field);
+      color: var(--muted);
+    }
+    body[data-sport] .status.ok { background: rgba(var(--ok-rgb),.09); border-color: rgba(var(--ok-rgb),.24); color: var(--ok-fg); }
+    body[data-sport] .status.warn { background: rgba(var(--warn-rgb),.10); border-color: rgba(var(--warn-rgb),.28); color: var(--warn-fg); }
+    body[data-sport] .status.error { background: rgba(var(--danger-rgb),.10); border-color: rgba(var(--danger-rgb),.30); color: var(--danger-fg); }
+
+    /* ---------- Commandes posées sur la carte ---------- */
+    .desktop-sidebar-toggle, .mobile-menu-btn, .filter-panel, .undo-point-btn {
+      background: var(--overlay);
+      border: 1px solid var(--line-strong);
+      color: var(--text);
+      box-shadow: 0 6px 18px rgba(0,0,0,.35);
+      -webkit-backdrop-filter: var(--overlay-fx);
+      backdrop-filter: var(--overlay-fx);
+    }
+    .desktop-sidebar-toggle { border-radius: var(--r-field); color: var(--text); }
+    .desktop-sidebar-toggle:hover { background: #232326; transform: none; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+    .mobile-menu-btn { border-radius: var(--r-field); }
+    .undo-point-btn { border-radius: var(--r-field); color: var(--text); }
+    .undo-point-btn:hover:not(:disabled) { background: #232326; }
+    .filter-panel { border-radius: var(--r-card); }
+    .filter-panel-head { color: var(--text); }
+    .filter-panel-head:hover { background: rgba(255,255,255,.05); }
+    .filter-chevron { background: var(--raised); color: var(--text); }
+    .filter-body { border-top-color: var(--line); }
+
+    .leaflet-top .leaflet-control { margin-top: 12px; }
+    .leaflet-left .leaflet-control { margin-left: 12px; }
+    .leaflet-container .leaflet-bar {
+      overflow: hidden;
+      border: 1px solid var(--line-strong) !important;
+      border-radius: var(--r-field) !important;
+      background: var(--overlay);
+      box-shadow: 0 6px 18px rgba(0,0,0,.35) !important;
+      -webkit-backdrop-filter: var(--overlay-fx);
+      backdrop-filter: var(--overlay-fx);
+    }
+    .leaflet-container .leaflet-bar a {
+      width: 36px;
+      height: 36px;
+      line-height: 36px;
+      border-radius: 0 !important;
+      background: transparent;
+      color: var(--text);
+      border-bottom-color: var(--line) !important;
+    }
+    .leaflet-container .leaflet-bar a:hover { background: rgba(255,255,255,.08); }
+    .leaflet-container .leaflet-bar a.leaflet-disabled { background: transparent; color: var(--muted); opacity: .45; }
+    .leaflet-container .leaflet-control-attribution {
+      margin: 0 10px 8px 0;
+      padding: 1px 8px;
+      border-radius: 6px;
+      background: var(--overlay) !important;
+      color: var(--muted);
+    }
+    .leaflet-container .leaflet-control-attribution a { color: var(--text); }
+    .elevation-mini-map .leaflet-control-attribution { margin: 0 6px 6px 0; }
+
+    .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: #19191b; color: var(--text); }
+    .leaflet-popup-content-wrapper { border: 1px solid var(--line-strong); border-radius: var(--r-card); box-shadow: var(--shadow); }
+    .leaflet-popup-tip { box-shadow: none; }
+    .leaflet-container a.leaflet-popup-close-button { color: var(--muted); }
+    .leaflet-container a.leaflet-popup-close-button:hover { color: var(--text); }
+    .leaflet-popup-content a { color: var(--text); }
+    .leaflet-tooltip { background: #19191b; border: 1px solid var(--line-strong); border-radius: 8px; color: var(--text); box-shadow: var(--shadow); }
+    .leaflet-tooltip-top:before { border-top-color: #19191b; }
+    .leaflet-tooltip-bottom:before { border-bottom-color: #19191b; }
+    .leaflet-tooltip-left:before { border-left-color: #19191b; }
+    .leaflet-tooltip-right:before { border-right-color: #19191b; }
+
+    .bakery-card-icon { background: var(--tile-hover); box-shadow: inset 0 0 0 1px var(--line); }
+    .bakery-card-row { border-top-color: var(--line); }
+    .bakery-card-row a { color: var(--text); }
+    .bakery-status.is-open { color: var(--ok-fg); }
+    .bakery-status.is-closed { color: var(--danger-fg); }
+    .bakery-status.is-unknown, .bakery-card-source { color: var(--muted); }
+    .bakery-card-primary, .bakery-card-secondary { border-radius: var(--r-field); }
+    .bakery-card-primary { background: var(--accent); color: var(--on-accent) !important; box-shadow: none; }
+    .bakery-card-secondary { background: var(--tile); border-color: var(--line-strong); color: var(--text) !important; }
+
+    /* ---------- Résumé du parcours ---------- */
+    .route-choice {
+      border: 1px solid var(--line);
+      border-radius: var(--r-tile);
+      background: var(--tile);
+      color: var(--text);
+      box-shadow: none;
+    }
+    .route-choice:hover { background: var(--tile-hover); box-shadow: none; transform: none; }
+    .route-choice.active,
+    body[data-sport] .route-choice.active {
+      background: var(--raised);
+      border-color: rgba(255,255,255,.60);
+      box-shadow: none;
+    }
+    .summary-stat,
+    body[data-sport] .summary-stat {
+      border: 1px solid var(--line);
+      border-radius: var(--r-tile);
+      background: var(--tile);
+      box-shadow: none;
+    }
+
+    /* ---------- Détails du parcours ---------- */
+    .details-kicker { background: var(--tile); border: 1px solid var(--line); color: var(--muted); }
+    .detail-card, .elevation-panel, .roadtype-panel, .nutrition-launch-btn {
+      border: 1px solid var(--line);
+      border-radius: var(--r-card);
+      background: var(--panel);
+      color: var(--text);
+      box-shadow: none;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+    .nutrition-launch-btn:hover { border-color: var(--line-strong); background: var(--tile); box-shadow: none; transform: none; }
+    .nutrition-launch-kicker { color: var(--muted); }
+    .nutrition-launch-arrow { border-radius: var(--r-field); background: var(--accent); color: var(--on-accent); box-shadow: none; }
+    .elevation-chart-shell,
+    body[data-sport] .elevation-chart-shell { background: var(--field); border: 1px solid var(--line); }
+    .elevation-mini-map { border-color: var(--line); border-radius: var(--r-tile); background: var(--map-bg); }
+    .elevation-grid, body[data-sport] .elevation-grid { stroke: var(--line); }
+    .elevation-baseline { stroke: var(--line-strong); }
+    .elevation-axis-label { fill: var(--muted); }
+    .elevation-area { fill: rgba(255,255,255,.09); opacity: 1; }
+    .elevation-line, body[data-sport] .elevation-line { stroke: var(--accent); }
+    .elevation-cursor-label-bg { fill: #19191b; stroke: var(--line-strong); }
+    .elevation-cursor-label { fill: var(--text); }
+    .roadtype-track { background: var(--track); }
+    .roadtype-value { color: var(--text); }
+
+    /* ---------- Fenêtre « Plan nutritionnel » ---------- */
+    .nutrition-modal-backdrop {
+      background: var(--scrim);
+      -webkit-backdrop-filter: blur(4px);
+      backdrop-filter: blur(4px);
+    }
+    .nutrition-dialog {
+      border: 1px solid var(--line-strong);
+      border-radius: var(--r-panel);
+      background: var(--panel);
+      color: var(--text);
+      box-shadow: 0 24px 70px rgba(0,0,0,.60);
+      scrollbar-color: #3a3a3d transparent;
+    }
+    .nutrition-dialog-head { background: var(--panel); border-bottom-color: var(--line); }
+    .nutrition-dialog-kicker { color: var(--muted); }
+    .nutrition-dialog .nutrition-panel { background: transparent; }
+    .nutrition-modal-close, .mobile-close-btn {
+      border-radius: var(--r-field);
+      background: var(--tile);
+      border: 1px solid var(--line-strong);
+      color: var(--text);
+    }
+    .nutrition-modal-close:hover, .mobile-close-btn:hover { background: var(--tile-hover); }
+    .nutrition-wizard-progress { background: var(--well); border: 1px solid var(--line); border-radius: var(--r-tile); }
+    .nutrition-progress-step { color: var(--muted); }
+    .nutrition-progress-step b { background: var(--raised); color: var(--muted); }
+    .nutrition-progress-step.active { color: var(--text); }
+    .nutrition-progress-step.active b { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+    .nutrition-progress-step.done b { background: var(--raised); color: var(--text); }
+    .nutrition-progress-line { background: var(--line-strong); }
+    .nutrition-profile-preview, .nutrition-plan-summary {
+      background: var(--tile);
+      border: 1px solid var(--line);
+      border-radius: var(--r-tile);
+      color: var(--text);
+    }
+    .nutrition-wizard-error { background: rgba(var(--danger-rgb),.10); border-color: rgba(var(--danger-rgb),.30); color: var(--danger-fg); border-radius: var(--r-field); }
+    .nutrition-food-row, .nutrition-event, .nutrition-carry-summary {
+      background: var(--tile);
+      border: 1px solid var(--line);
+      border-radius: var(--r-tile);
+      color: var(--text);
+    }
+    .nutrition-food-row:hover { transform: none; }
+    .nutrition-food-row:has(input[type="checkbox"]:checked) { background: var(--raised); border-color: rgba(255,255,255,.40); }
+    .nutrition-carry-summary strong { color: var(--text); }
+    .nutrition-event-time strong { color: var(--text); }
+    .nutrition-event-main .water-only, .nutrition-event-main .event-water { color: var(--water-fg); }
+    .nutrition-step-actions { background: linear-gradient(180deg, rgba(20,20,21,0), var(--panel) 30%); }
+
+    /* ---------- Téléphone ---------- */
+    @media (max-width: 850px) {
+      body { background: var(--bg); }
+      .app { padding: 8px; }
+      .map-wrap { border-radius: 16px; }
+      .route-summary-wrap, body[data-sport] .route-summary-wrap { margin-top: 8px; border-radius: 16px; padding: 9px; }
+      .below-map { padding: 16px 2px 34px; }
+      .sidebar {
+        top: max(8px, env(safe-area-inset-top));
+        bottom: max(8px, env(safe-area-inset-bottom));
+        left: 8px;
+        height: auto;
+        width: min(calc(100vw - 52px), 390px);
+        padding: 18px 16px 20px;
+        border-radius: var(--r-panel);
+        transform: translateX(calc(-100% - 30px));
+        box-shadow: 0 20px 60px rgba(0,0,0,.60);
+      }
+      .mobile-overlay { background: var(--scrim); }
+      .detail-card, .elevation-panel, .roadtype-panel, .nutrition-launch-btn { border-radius: var(--r-card); box-shadow: none; }
+      .route-choice, .summary-stat { border-radius: var(--r-tile); }
+    }
+    @media (max-width: 520px) {
+      .sidebar { width: min(calc(100vw - 40px), 370px); padding-left: 14px; padding-right: 14px; }
+      .nutrition-dialog { border-width: 1px 0 0; border-radius: var(--r-panel) var(--r-panel) 0 0; }
+    }
   </style>
 </head>
 <body class="sport-home-active" data-sport="bike">
@@ -1701,7 +2161,7 @@
   <script>
     (() => {
       'use strict';
-      // RouteVelo V46
+      // RouteVelo V48
 
       const API_BASE = '/api';
       const MAX_POI_DISTANCE_M = 400;
@@ -1833,15 +2293,62 @@
         requestSerial: 0
       };
 
+      // Fonds de carte.
+      // OpenStreetMap n'accepte plus que l'adresse officielle, sans sous-domaine a/b/c, et exige un en-tête
+      // Referer : sinon ses serveurs renvoient des tuiles « Access blocked » et la carte ne s'affiche pas.
+      // Si OSM refuse ou ne répond pas, on bascule automatiquement sur le Plan IGN (Géoplateforme, sans clé).
+      const TILE_SOURCES = {
+        osm: {
+          url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+          options: { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' }
+        },
+        ign: {
+          url: 'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&FORMAT=image/png&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}',
+          options: { maxZoom: 19, maxNativeZoom: 18, attribution: '&copy; <a href="https://www.ign.fr/" target="_blank" rel="noopener">IGN</a> – Géoplateforme' }
+        }
+      };
+      const baseLayers = [];
+      let tileSource = 'osm';
+
+      function addBaseLayer(targetMap, extra = {}) {
+        const source = TILE_SOURCES[tileSource];
+        const layer = L.tileLayer(source.url, {
+          updateWhenIdle: true,
+          updateWhenZooming: false,
+          referrerPolicy: 'strict-origin-when-cross-origin',
+          ...source.options,
+          ...extra
+        });
+        layer.addTo(targetMap);
+        baseLayers.push({ map: targetMap, layer, extra });
+        if (tileSource === 'osm' && typeof layer.on === 'function') {
+          let loaded = 0, failed = 0;
+          layer.on('tileload', () => { loaded++; });
+          layer.on('tileerror', () => { if (++failed >= 4 && loaded === 0) useFallbackTiles('tuiles inaccessibles'); });
+        }
+        return layer;
+      }
+
+      function useFallbackTiles(reason) {
+        if (tileSource !== 'osm') return;
+        tileSource = 'ign';
+        console.warn(`Fond OpenStreetMap indisponible (${reason}) : bascule sur le Plan IGN.`);
+        baseLayers.splice(0).forEach(entry => {
+          entry.map.removeLayer(entry.layer);
+          addBaseLayer(entry.map, entry.extra);
+        });
+      }
+
       const map = L.map('map', { zoomControl: true, preferCanvas: true, zoomAnimation: false, fadeAnimation: false, markerZoomAnimation: false }).setView([46.6, 2.5], 6);
 
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        updateWhenIdle: true,
-        updateWhenZooming: false,
-        keepBuffer: 2,
-        attribution: '&copy; OpenStreetMap contributors'
-      }).addTo(map);
+      addBaseLayer(map, { keepBuffer: 2 });
+      // Un refus d'OSM arrive sous forme d'image : Leaflet l'affiche sans signaler d'erreur.
+      // On interroge donc une tuile directement pour lire le code de réponse.
+      try {
+        Promise.resolve(fetch(TILE_SOURCES.osm.url.replace('{z}/{x}/{y}', '0/0/0'), { referrerPolicy: 'strict-origin-when-cross-origin' }))
+          .then(res => { if (res && [403, 418, 429].includes(res.status)) useFallbackTiles(`accès refusé, code ${res.status}`); })
+          .catch(() => {});
+      } catch (_) {}
       state.poiLayers.water.addTo(map);
       state.poiLayers.cemetery.addTo(map);
       state.poiLayers.bakery.addTo(map);
@@ -1876,7 +2383,7 @@
         els.modeAB.textContent = isRunning() ? 'Aller-retour' : 'Départ → arrivée';
         els.endSearch.placeholder = isRunning() ? 'Ville ou point de demi-tour' : 'Ville ou adresse';
         if (els.returnToStart) els.returnToStart.checked = isRunning();
-        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isRunning() ? '#0d998c' : '#7c3aed');
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#0b0b0c');
         document.querySelector('.details-head h2').textContent = isRunning() ? 'Détails de la sortie' : 'Détails du parcours';
         document.querySelector('.details-head p').textContent = isRunning() ? 'Retrouve le D+, le D−, le profil d’élévation et les types de voie de ta sortie.' : 'Fais défiler la page pour retrouver le profil d’élévation, le type de route et le plan nutritionnel.';
         document.querySelector('.roadtype-title').textContent = isRunning() ? 'Types de voie' : 'Type de route';
@@ -1892,6 +2399,7 @@
           : 'Vélo de route : parcours sur revêtement adapté. Saisis deux lieux ou clique deux fois sur la carte.', 'ok');
         setTimeout(() => map.invalidateSize(false), 80);
         requestAnimationFrame(syncDesktopHomeHeight);
+        requestAnimationFrame(positionUndoPointButton);
       }
 
       function showSportHome() {
@@ -1936,10 +2444,7 @@
           doubleClickZoom: false, boxZoom: false, keyboard: false, preferCanvas: true,
           zoomAnimation: false, fadeAnimation: false, markerZoomAnimation: false
         }).setView([46.6, 2.5], 6);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          maxZoom: 19, updateWhenIdle: true, updateWhenZooming: false, keepBuffer: 1,
-          attribution: '&copy; OpenStreetMap contributors'
-        }).addTo(mini);
+        addBaseLayer(mini, { keepBuffer: 1 });
         state.elevationMiniMapInstance = mini;
         return mini;
       }
